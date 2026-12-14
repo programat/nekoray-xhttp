@@ -302,6 +302,10 @@ namespace NekoGui {
             QJsonObject outbound;
 
             BuildOutbound(ent, status, outbound, tagOut);
+            if (ents.size() > 1 && outbound["type"].toString() == "xray-xhttp") {
+                status->result->error = "XHTTP does not support proxy chains";
+                return {};
+            }
 
             // apply custom outbound settings
             MergeJson(QString2QJsonObject(ent->bean->custom_outbound), outbound);
@@ -359,6 +363,14 @@ namespace NekoGui {
         ent->traffic_data->id = ent->id;
         ent->traffic_data->tag = tag.toStdString();
         status->result->outboundStats += ent->traffic_data;
+
+        // Xray handles its own dialing and XHTTP multiplexing.
+        if (outbound["type"].toString() == "xray-xhttp") {
+            if (dataStore->spmode_vpn && !status->forTest) {
+                status->result->error = "XHTTP does not support TUN mode";
+            }
+            return;
+        }
 
         // mux common
         auto needMux = ent->type == "vmess" || ent->type == "trojan" || ent->type == "vless" || ent->type == "shadowsocks";

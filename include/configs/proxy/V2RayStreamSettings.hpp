@@ -12,6 +12,9 @@ namespace NekoGui_fmt {
 
         QString path = "";
         QString host = "";
+        QString xhttp_mode;
+        QString xhttp_extra;
+        QString reality_spx;
         QString method = "";
         QString headers = "";
         QString header_type = "";
@@ -34,6 +37,9 @@ namespace NekoGui_fmt {
             _add(new configItem("pac_enc", &packet_encoding, itemType::string));
             _add(new configItem("path", &path, itemType::string));
             _add(new configItem("host", &host, itemType::string));
+            _add(new configItem("xhttp_mode", &xhttp_mode, itemType::string));
+            _add(new configItem("xhttp_extra", &xhttp_extra, itemType::string));
+            _add(new configItem("spx", &reality_spx, itemType::string));
             _add(new configItem("sni", &sni, itemType::string));
             _add(new configItem("alpn", &alpn, itemType::string));
             _add(new configItem("cert", &certificate, itemType::string));

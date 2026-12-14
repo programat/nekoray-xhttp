@@ -196,6 +196,25 @@ namespace NekoGui_fmt {
                 flow = "";
             }
             outbound["uuid"] = password.trimmed();
+            if (stream->network == "xhttp") {
+                if (stream->security != "reality" || !flow.isEmpty()) {
+                    result.error = "XHTTP requires VLESS REALITY with no flow";
+                    result.outbound = outbound;
+                    return result;
+                }
+                outbound["type"] = "xray-xhttp";
+                outbound["sni"] = stream->sni;
+                outbound["public_key"] = stream->reality_pbk;
+                outbound["short_id"] = stream->reality_sid;
+                outbound["fingerprint"] = stream->utlsFingerprint;
+                outbound["spider_x"] = stream->reality_spx;
+                outbound["path"] = stream->path;
+                outbound["host"] = stream->host;
+                outbound["mode"] = stream->xhttp_mode;
+                outbound["extra"] = stream->xhttp_extra;
+                result.outbound = outbound;
+                return result;
+            }
             outbound["flow"] = flow;
         } else {
             outbound["password"] = password;

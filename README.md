@@ -1,4 +1,24 @@
-# NekoRay
+# NekoRay 4.3.2 with XHTTP
+
+Experimental fork based on [NekoRay 4.3.2](https://github.com/throneproj/Throne/tree/c10bdc36ff425a68438132d65228b6e558961021), before the rename to Throne.
+
+The existing sing-box router delegates VLESS XHTTP REALITY connections to Xray-core 25.10.15 inside `nekobox_core`. The GUI still uses the same gRPC interface. No additional proxy listener or Xray executable is required.
+
+- Scope is TCP, REALITY, no VLESS flow, `encryption=none`. Use a single profile with a mixed inbound. UDP, TUN, proxy chains and separate download transports are unsupported.
+- Reimport the original VLESS link in an isolated configuration. Older imports may have lost the XHTTP path, host, mode, extra options and spider path. Mode, extra and spider path are configured through the link.
+- The core has been tested through gRPC on macOS. The desktop integration is experimental and has not been verified in a packaged app. Keep your regular installation and configuration separate.
+
+Build and test the core with Go 1.25 or later from the repository root.
+
+```sh
+cd core/server
+export CGO_ENABLED=0
+tags=with_clash_api,with_gvisor,with_quic,with_wireguard,with_utls,with_ech,with_dhcp
+go test -tags "$tags" ./internal/boxmain
+go build -trimpath -tags "$tags" -o nekobox_core .
+```
+
+## Upstream README
 
 Qt based Desktop cross-platform GUI proxy configuration manager (backend: sing-box)
 

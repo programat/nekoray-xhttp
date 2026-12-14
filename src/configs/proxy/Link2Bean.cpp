@@ -45,7 +45,11 @@ namespace NekoGui_fmt {
     bool TrojanVLESSBean::TryParseLink(const QString &link) {
         auto url = QUrl(link);
         if (!url.isValid()) return false;
-        auto query = GetQuery(url);
+        // Split XHTTP fields before decoding embedded query strings in path or extra.
+        QUrlQuery query(url);
+        if (query.queryItemValue("type") != "xhttp") {
+            query = GetQuery(url);
+        }
 
         name = url.fragment(QUrl::FullyDecoded);
         serverAddress = url.host();
@@ -80,7 +84,14 @@ namespace NekoGui_fmt {
         }
 
         // type
-        if (stream->network == "ws") {
+        if (stream->network == "xhttp") {
+            if (proxy_type != proxy_VLESS || GetQueryValue(query, "encryption", "none") != "none") return false;
+            stream->path = query.queryItemValue("path", QUrl::FullyDecoded);
+            stream->host = query.queryItemValue("host", QUrl::FullyDecoded);
+            stream->xhttp_mode = query.queryItemValue("mode", QUrl::FullyDecoded);
+            stream->xhttp_extra = query.queryItemValue("extra", QUrl::FullyDecoded);
+            stream->reality_spx = query.queryItemValue("spx", QUrl::FullyDecoded);
+        } else if (stream->network == "ws") {
             stream->path = GetQueryValue(query, "path", "");
             stream->host = GetQueryValue(query, "host", "");
         } else if (stream->network == "http") {

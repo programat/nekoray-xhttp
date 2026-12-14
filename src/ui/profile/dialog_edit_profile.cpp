@@ -53,11 +53,11 @@ DialogEditProfile::DialogEditProfile(const QString &_type, int profileOrGroupId,
             ui->path_l->setVisible(true);
             ui->host->setVisible(false);
             ui->host_l->setVisible(false);
-        } else if (txt == "ws" || txt == "httpupgrade") {
+        } else if (txt == "ws" || txt == "httpupgrade" || txt == "xhttp") {
             ui->header_type->setVisible(false);
             ui->header_type_l->setVisible(false);
-            ui->headers->setVisible(true);
-            ui->headers_l->setVisible(true);
+            ui->headers->setVisible(txt != "xhttp");
+            ui->headers_l->setVisible(txt != "xhttp");
             ui->method->setVisible(false);
             ui->method_l->setVisible(false);
             ui->path->setVisible(true);
@@ -254,6 +254,9 @@ void DialogEditProfile::typeSelected(const QString &newType) {
     auto stream = GetStreamSettings(ent->bean.get());
     if (stream != nullptr) {
         ui->right_all_w->setVisible(true);
+        const int xhttpIndex = ui->network->findText("xhttp");
+        if (type == "vless" && xhttpIndex < 0) ui->network->addItem("xhttp");
+        if (type != "vless" && xhttpIndex >= 0) ui->network->removeItem(xhttpIndex);
         ui->network->setCurrentText(stream->network);
         ui->security->setCurrentText(stream->security);
         ui->packet_encoding->setCurrentText(stream->packet_encoding);

@@ -48,7 +48,16 @@ namespace NekoGui_fmt {
         // type
         query.addQueryItem("type", stream->network);
 
-        if (stream->network == "ws" || stream->network == "httpupgrade") {
+        if (proxy_type == proxy_VLESS && stream->network == "xhttp") {
+            auto add = [&query](const QString &key, const QString &value) {
+                if (!value.isEmpty()) query.addQueryItem(key, QString::fromLatin1(QUrl::toPercentEncoding(value)));
+            };
+            add("path", stream->path);
+            add("host", stream->host);
+            add("mode", stream->xhttp_mode);
+            add("extra", stream->xhttp_extra);
+            add("spx", stream->reality_spx);
+        } else if (stream->network == "ws" || stream->network == "httpupgrade") {
             if (!stream->path.isEmpty()) query.addQueryItem("path", stream->path);
             if (!stream->host.isEmpty()) query.addQueryItem("host", stream->host);
         } else if (stream->network == "http" ) {
