@@ -49,6 +49,7 @@ func Register(r *outbound.Registry) {
 type client struct {
 	outbound.Adapter
 	instance *core.Instance
+	lifetime context.Context
 }
 
 func newOutbound(_ context.Context, _ adapter.Router, _ log.ContextLogger, tag string, opts Options) (adapter.Outbound, error) {
@@ -60,7 +61,7 @@ func newOutbound(_ context.Context, _ adapter.Router, _ log.ContextLogger, tag s
 	if err != nil {
 		return nil, errors.New("cannot initialize XHTTP client")
 	}
-	return &client{outbound.NewAdapter(Type, tag, []string{N.NetworkTCP}, nil), instance}, nil
+	return &client{Adapter: outbound.NewAdapter(Type, tag, []string{N.NetworkTCP}, nil), instance: instance}, nil
 }
 
 func (opts Options) build() (*core.Config, error) {
@@ -108,16 +109,57 @@ func (c *client) Start(stage adapter.StartStage, scope *adapter.Scope) error {
 	if stage != adapter.StartStateStart {
 		return nil
 	}
+	c.lifetime = scope.Context()
 	scope.Add(c.Close)
 	return c.instance.Start()
 }
+
 func (c *client) Close() error { return c.instance.Close() }
+
 func (c *client) DialContext(ctx context.Context, network string, dest M.Socksaddr) (net.Conn, error) {
 	if N.NetworkName(network) != N.NetworkTCP {
 		return nil, net.UnknownNetworkError(network)
 	}
-	return core.Dial(ctx, c.instance, xnet.TCPDestination(xnet.ParseAddress(dest.AddrString()), xnet.Port(dest.Port)))
+	return dialStream(ctx, c.lifetime, func(streamCtx context.Context) (net.Conn, error) {
+		return core.Dial(streamCtx, c.instance, xnet.TCPDestination(xnet.ParseAddress(dest.AddrString()), xnet.Port(dest.Port)))
+	})
 }
+
+// Xray keeps the context for the entire stream. sing-box may cancel the
+// dial context immediately after adding a DNS connection to its pool.
+func dialStream(ctx, lifetime context.Context, dial func(context.Context) (net.Conn, error)) (net.Conn, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := lifetime.Err(); err != nil {
+		return nil, err
+	}
+	streamCtx, cancel := context.WithCancel(lifetime)
+	stop := context.AfterFunc(ctx, cancel)
+	conn, err := dial(streamCtx)
+	if !stop() || err != nil {
+		cancel()
+		if conn != nil {
+			conn.Close()
+		}
+		if err != nil {
+			return nil, err
+		}
+		return nil, ctx.Err()
+	}
+	return &streamConn{Conn: conn, cancel: cancel}, nil
+}
+
+type streamConn struct {
+	net.Conn
+	cancel context.CancelFunc
+}
+
+func (c *streamConn) Close() error {
+	c.cancel()
+	return c.Conn.Close()
+}
+
 func (c *client) ListenPacket(context.Context, M.Socksaddr) (net.PacketConn, error) {
 	return nil, net.UnknownNetworkError("udp")
 }
