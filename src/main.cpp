@@ -109,7 +109,12 @@ int main(int argc, char* argv[]) {
     // dirs & clean
     auto wd = QDir(QApplication::applicationDirPath());
     if (NekoGui::dataStore->flag_use_appdata) {
+#ifdef NKR_XHTTP_LAB
+        QApplication::setApplicationName("nekoray-xhttp");
+        NekoGui::dataStore->appdataDir.clear();
+#else
         QApplication::setApplicationName("nekoray");
+#endif
         if (!NekoGui::dataStore->appdataDir.isEmpty()) {
             wd.setPath(NekoGui::dataStore->appdataDir);
         } else {
@@ -118,7 +123,7 @@ int main(int argc, char* argv[]) {
     }
     if (!wd.exists()) wd.mkpath(wd.absolutePath());
     if (!wd.exists("config")) wd.mkdir("config");
-    QDir::setCurrent(wd.absoluteFilePath("config"));
+    if (!QDir::setCurrent(wd.absoluteFilePath("config"))) return 1;
     QDir("temp").removeRecursively();
 
 #ifdef Q_OS_LINUX
@@ -160,6 +165,9 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+#ifdef NKR_XHTTP_LAB
+    NekoGui::dataStore->inbound_socks_port = 12080;
+#endif
     // Load dataStore
     NekoGui::dataStore->fn = "groups/nekobox.json";
     auto isLoaded = NekoGui::dataStore->Load();
@@ -178,6 +186,11 @@ int main(int argc, char* argv[]) {
     }
 #endif
 
+#ifdef NKR_XHTTP_LAB
+    NekoGui::dataStore->inbound_address = "127.0.0.1";
+    NekoGui::dataStore->remember_spmode.clear();
+    NekoGui::dataStore->system_dns_set = false;
+#endif
     // Datastore & Flags
     if (NekoGui::dataStore->start_minimal) NekoGui::dataStore->flag_tray = true;
 

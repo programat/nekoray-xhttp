@@ -3,10 +3,10 @@ package main
 import (
 	"context"
 	"errors"
-	"github.com/sagernet/sing-box/adapter"
+
 	"github.com/sagernet/sing-box/common/settings"
-	"github.com/sagernet/sing-box/experimental/clashapi"
-	E "github.com/sagernet/sing/common/exceptions"
+	"github.com/sagernet/sing-box/common/trafficcontrol"
+
 	"github.com/sagernet/sing/common/metadata"
 	"github.com/sagernet/sing/service"
 	"log"
@@ -177,29 +177,16 @@ func (s *server) QueryStats(ctx context.Context, _ *gen.EmptyReq) (*gen.QuerySta
 		Downs: make(map[string]int64),
 	}
 	if boxInstance != nil {
-		clash := service.FromContext[adapter.ClashServer](boxInstance.Context())
-		if clash != nil {
-			cApi, ok := clash.(*clashapi.Server)
-			if !ok {
-				log.Println("Failed to assert clash server")
-				return nil, E.New("invalid clash server type")
+		outbounds := boxInstance.Outbound()
+		for _, out := range outbounds.Outbounds() {
+			if len(out.Dependencies()) > 0 {
+				resp.IntermediateTags = append(resp.IntermediateTags, out.Tag())
 			}
-			outbounds := service.FromContext[adapter.OutboundManager](boxInstance.Context())
-			if outbounds == nil {
-				log.Println("Failed to assert outbound manager")
-				return nil, E.New("invalid outbound manager type")
-			}
-			for _, out := range outbounds.Outbounds() {
-				if len(out.Dependencies()) > 0 {
-					resp.IntermediateTags = append(resp.IntermediateTags, out.Tag())
-				}
-				u, d := cApi.TrafficManager().TotalOutbound(out.Tag())
-				resp.Ups[out.Tag()] = u
-				resp.Downs[out.Tag()] = d
-			}
+			u, d := boxInstance.TotalOutbound(out.Tag())
+			resp.Ups[out.Tag()] = u
+			resp.Downs[out.Tag()] = d
 		}
 	}
-
 	return resp, nil
 }
 
@@ -207,15 +194,11 @@ func (s *server) ListConnections(ctx context.Context, in *gen.EmptyReq) (*gen.Li
 	if boxInstance == nil {
 		return &gen.ListConnectionsResp{}, nil
 	}
-	if service.FromContext[adapter.ClashServer](boxInstance.Context()) == nil {
-		return nil, errors.New("no clash server found")
+	manager := service.PtrFromContext[trafficcontrol.Manager](boxInstance.Context())
+	if manager == nil {
+		return nil, errors.New("no traffic manager found")
 	}
-	clash, ok := service.FromContext[adapter.ClashServer](boxInstance.Context()).(*clashapi.Server)
-	if !ok {
-		return nil, errors.New("invalid state, should not be here")
-	}
-	connections := clash.TrafficManager().Connections()
-
+	connections := manager.Connections()
 	res := make([]*gen.ConnectionMetaData, 0)
 	for _, c := range connections {
 		process := ""
@@ -297,7 +280,7 @@ func (s *server) SetSystemProxy(ctx context.Context, in *gen.SetSystemProxyReque
 	var err error
 	addr := metadata.ParseSocksaddr(in.Address)
 	if systemProxyController == nil || systemProxyAddr.String() != addr.String() {
-		systemProxyController, err = settings.NewSystemProxy(context.Background(), addr, true)
+		systemProxyController, err = settings.NewSystemProxy(context.Background(), addr, true, nil)
 		if err != nil {
 			return nil, err
 		}

@@ -104,7 +104,13 @@ func (opts Options) build() (*core.Config, error) {
 	return config, nil
 }
 
-func (c *client) Start() error { return c.instance.Start() }
+func (c *client) Start(stage adapter.StartStage, scope *adapter.Scope) error {
+	if stage != adapter.StartStateStart {
+		return nil
+	}
+	scope.Add(c.Close)
+	return c.instance.Start()
+}
 func (c *client) Close() error { return c.instance.Close() }
 func (c *client) DialContext(ctx context.Context, network string, dest M.Socksaddr) (net.Conn, error) {
 	if N.NetworkName(network) != N.NetworkTCP {

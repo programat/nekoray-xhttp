@@ -269,4 +269,13 @@ target_link_libraries(nekoray PRIVATE
         ${PLATFORM_LIBRARIES}
 )
 
+option(NKR_XHTTP_LAB "Build an isolated macOS preview without system proxy or TUN controls" OFF)
+if (APPLE AND NKR_XHTTP_LAB)
+    target_compile_definitions(nekoray PRIVATE NKR_XHTTP_LAB NKR_CPP_USE_APPDATA)
+    set_target_properties(nekoray PROPERTIES
+        MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.programat.nekoray-xhttp"
+        MACOSX_BUNDLE_BUNDLE_NAME "NekoRay XHTTP"
+        OUTPUT_NAME "NekoRay XHTTP")
+endif ()
+
 qt_finalize_executable(nekoray)

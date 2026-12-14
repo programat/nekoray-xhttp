@@ -361,6 +361,14 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         }
     });
 
+#ifdef NKR_XHTTP_LAB
+    ui->checkBox_SystemProxy->setEnabled(false);
+    ui->checkBox_VPN->setEnabled(false);
+    ui->system_dns->setEnabled(false);
+    ui->menu_spmode->setEnabled(false);
+    ui->actionStart_with_system->setEnabled(false);
+    ui->actionAllow_LAN->setEnabled(false);
+#endif
     // Misc menu
     ui->actionRemember_last_proxy->setChecked(NekoGui::dataStore->remember_enable);
     ui->actionStart_with_system->setChecked(AutoRun_IsEnabled());
@@ -871,6 +879,9 @@ bool MainWindow::get_elevated_permissions(int reason) {
 }
 
 void MainWindow::neko_set_spmode_vpn(bool enable, bool save) {
+#ifdef NKR_XHTTP_LAB
+    return;
+#endif
     if (enable == NekoGui::dataStore->spmode_vpn) return;
 
     if (enable) {
@@ -1105,7 +1116,11 @@ void MainWindow::refresh_status(const QString &traffic_update) {
         if (NekoGui::dataStore->spmode_vpn && !NekoGui::dataStore->spmode_system_proxy) tt << "[Tun]";
         if (!NekoGui::dataStore->spmode_vpn && NekoGui::dataStore->spmode_system_proxy) tt << "[" + tr("System Proxy") + "]";
         if (NekoGui::dataStore->spmode_vpn && NekoGui::dataStore->spmode_system_proxy) tt << "[Tun+" + tr("System Proxy") + "]";
+#ifdef NKR_XHTTP_LAB
+        tt << "NekoRay XHTTP";
+#else
         tt << software_name;
+#endif
         if (!isTray) tt << "(" + QString(NKR_VERSION) + ")";
         if (!NekoGui::dataStore->active_routing.isEmpty() && NekoGui::dataStore->active_routing != "Default") {
             tt << "[" + NekoGui::dataStore->active_routing + "]";

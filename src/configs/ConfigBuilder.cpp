@@ -7,8 +7,8 @@
 #include <QApplication>
 #include <QFile>
 #include <QFileInfo>
+#include <QUrl>
 
-#define BOX_UNDERLYING_DNS_EXPORT dataStore->core_box_underlying_dns.isEmpty() ? (status->forExport ? "local" : "underlying://0.0.0.0") : dataStore->core_box_underlying_dns
 
 namespace NekoGui {
     QString genTunName() {
@@ -198,9 +198,9 @@ namespace NekoGui {
         }
         dnsObj["rules"] = dnsRulesObj;
         results->coreConfig["dns"] = dnsObj;
-        results->coreConfig["route"] = QJsonObject{
-            {"auto_detect_interface", true}
-        };
+        QJsonObject testRoute{{"auto_detect_interface", true}};
+        if (!dataStore->routing->use_dns_object) testRoute["default_domain_resolver"] = "dns-direct";
+        results->coreConfig["route"] = testRoute;
 
         return results;
     }
@@ -398,7 +398,10 @@ namespace NekoGui {
 
         // common
         // apply domain_strategy
-        outbound["domain_strategy"] = dataStore->routing->outbound_domain_strategy;
+        const auto strategy = dataStore->routing->outbound_domain_strategy;
+        if (!strategy.isEmpty() && strategy != "AsIs") {
+            outbound["domain_resolver"] = QJsonObject{{"server", "dns-direct"}, {"strategy", strategy}};
+        }
         // apply mux
         if (needMux) {
             auto muxObj = QJsonObject{
@@ -440,7 +443,6 @@ namespace NekoGui {
             inboundObj["type"] = "mixed";
             inboundObj["listen"] = dataStore->inbound_address;
             inboundObj["listen_port"] = dataStore->inbound_socks_port;
-            inboundObj["domain_strategy"] = dataStore->routing->domain_strategy;
             status->inbounds += inboundObj;
         }
 
@@ -458,7 +460,6 @@ namespace NekoGui {
             auto tunAddress = QJsonArray{"172.19.0.1/24"};
             if (dataStore->vpn_ipv6) tunAddress += "fdfe:dcba:9876::1/96";
             inboundObj["address"] = tunAddress;
-            inboundObj["domain_strategy"] = dataStore->routing->domain_strategy;
             status->inbounds += inboundObj;
         }
 
@@ -574,7 +575,12 @@ namespace NekoGui {
             }
         }
         auto routeRules = routeChain->get_route_rules(false, outboundMap);
+        const auto strategy = dataStore->routing->domain_strategy;
+        if (!strategy.isEmpty() && strategy != "AsIs") {
+            routeRules.prepend(QJsonObject{{"action", "resolve"}, {"strategy", strategy}});
+        }
         routeObj["rules"] = routeRules;
+        if (!dataStore->routing->use_dns_object) routeObj["default_domain_resolver"] = "dns-direct";
 
         // DNS hijack deps
         bool needHijackRules = false;
@@ -629,36 +635,36 @@ namespace NekoGui {
         QJsonArray dnsServers;
         QJsonArray dnsRules;
 
-        // Remote
-        dnsServers += QJsonObject{
-            {"tag", "dns-remote"},
-            {"address_resolver", "dns-local"},
-            {"strategy", dataStore->routing->remote_dns_strategy},
-            {"address", dataStore->routing->remote_dns},
-            {"detour", tagProxy},
+        // sing-box 1.14 uses typed DNS transports. Bootstrap hostnames locally.
+        auto makeServer = [&](const QString &tag, QString address, const QString &detour) {
+            QJsonObject obj{{"tag", tag}};
+            if (address == "localhost" || address == "local" || address.startsWith("underlying://")) {
+                obj["type"] = "local";
+                return obj;
+            }
+            if (IsIpAddress(address)) {
+                obj["type"] = "udp";
+                obj["server"] = address;
+            } else {
+                if (!address.contains("://")) address.prepend("udp://");
+                const QUrl url(address);
+                obj["type"] = url.scheme();
+                obj["server"] = url.host();
+                if (url.port() > 0) obj["server_port"] = url.port();
+                if (!url.path().isEmpty()) obj["path"] = url.path(QUrl::FullyEncoded);
+                if (!IsIpAddress(url.host()) && detour.isEmpty()) obj["domain_resolver"] = "dns-local";
+            }
+            if (!detour.isEmpty()) obj["detour"] = detour;
+            return obj;
         };
-
-        // Direct
-        auto directDNSAddress = dataStore->routing->direct_dns;
-        if (directDNSAddress == "localhost") directDNSAddress = BOX_UNDERLYING_DNS_EXPORT;
-        QJsonObject directObj{
-            {"tag", "dns-direct"},
-            {"address_resolver", "dns-local"},
-            {"strategy", dataStore->routing->direct_dns_strategy},
-            {"address", directDNSAddress},
-            {"detour", "direct"},
-        };
-        if (dataStore->routing->dns_final_out == "direct") {
-            dnsServers.prepend(directObj);
-        } else {
-            dnsServers.append(directObj);
-        }
-
-        // block
-        dnsServers += QJsonObject{
-            {"tag", "dns-block"},
-            {"address", "rcode://success"},
-        };
+        const auto local = dataStore->core_box_underlying_dns;
+        auto direct = dataStore->routing->direct_dns;
+        if (direct == "localhost" && !local.isEmpty()) direct = local;
+        dnsServers += makeServer("dns-remote", dataStore->routing->remote_dns, tagProxy);
+        dnsServers += makeServer("dns-direct", direct, {});
+        dns["final"] = dataStore->routing->dns_final_out == "direct" ? "dns-direct" : "dns-remote";
+        if (!dataStore->routing->remote_dns_strategy.isEmpty())
+            dns["strategy"] = dataStore->routing->remote_dns_strategy;
 
         // Hijack
         if (dataStore->enable_dns_server && !status->forTest) {
@@ -744,6 +750,7 @@ namespace NekoGui {
                 {"domain_regex", directDnsRegexes},
                 {"action", "route"},
                 {"server", "dns-direct"},
+                {"strategy", dataStore->routing->direct_dns_strategy},
             };
         }
 
@@ -759,12 +766,7 @@ namespace NekoGui {
             };
         }
 
-        // Underlying 100% Working DNS
-        dnsServers += QJsonObject{
-            {"tag", "dns-local"},
-            {"address", BOX_UNDERLYING_DNS_EXPORT},
-            {"detour", "direct"},
-        };
+        dnsServers += makeServer("dns-local", local.isEmpty() ? "local" : local, {});
 
         dns["servers"] = dnsServers;
         dns["rules"] = dnsRules;

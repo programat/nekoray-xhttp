@@ -2,20 +2,22 @@
 
 Experimental fork based on [NekoRay 4.3.2](https://github.com/throneproj/Throne/tree/c10bdc36ff425a68438132d65228b6e558961021), before the rename to Throne.
 
-The existing sing-box router delegates VLESS XHTTP REALITY connections to Xray-core 25.10.15 inside `nekobox_core`. The GUI still uses the same gRPC interface. No additional proxy listener or Xray executable is required.
+The [sing-box 1.14.9](https://github.com/SagerNet/sing-box/releases/tag/v1.14.9) router delegates VLESS XHTTP REALITY connections to [Xray-core 26.11.9](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9) inside `nekobox_core`. The GUI still uses the same gRPC interface. No additional proxy listener or Xray executable is required.
 
 - Scope is TCP, REALITY, no VLESS flow, `encryption=none`. Use a single profile with a mixed inbound. UDP, TUN, proxy chains and separate download transports are unsupported.
 - Reimport the original VLESS link in an isolated configuration. Older imports may have lost the XHTTP path, host, mode, extra options and spider path. Mode, extra and spider path are configured through the link.
-- The core has been tested through gRPC on macOS. The desktop integration is experimental and has not been verified in a packaged app. Keep your regular installation and configuration separate.
+- A packaged macOS ARM64 preview passed live HTTPS tests with a VLESS XHTTP REALITY profile. Hysteria2, Shadowsocks, VLESS TCP REALITY and VLESS gRPC TLS passed local configuration and startup tests using synthetic credentials. Advanced DNS rules, other platforms and TUN have not been validated.
+- Build the isolated preview with `-DNKR_XHTTP_LAB=ON` on macOS. It uses `~/Library/Preferences/nekoray-xhttp`, a separate bundle ID, and a default mixed port of `127.0.0.1:12080`. The System Proxy, TUN and system DNS controls are disabled. Provide geoip.db and geosite.db in that preferences directory before first launch.
+- This branch targets the macOS preview. Its DNS generator targets the new typed DNS transports. Do not reuse a production config or enable legacy FakeDNS or custom DNS hijack settings. The original implementation remains on `xhttp-4.3.2`.
 
-Build and test the core with Go 1.25 or later from the repository root.
+Build and test the core with Go 1.27 or later from the repository root.
 
 ```sh
 cd core/server
 export CGO_ENABLED=0
-tags=with_clash_api,with_gvisor,with_quic,with_wireguard,with_utls,with_ech,with_dhcp
-go test -tags "$tags" ./internal/boxmain
-go build -trimpath -tags "$tags" -o nekobox_core .
+tags=with_clash_api,with_gvisor,with_quic,with_wireguard,with_utls,with_dhcp
+go test -tags "$tags" ./internal/boxmain ./internal/boxbox
+go build -trimpath -tags "$tags" -ldflags "-w -s -X github.com/sagernet/sing-box/constant.Version=v1.14.9" -o nekobox_core .
 ```
 
 ## Upstream README

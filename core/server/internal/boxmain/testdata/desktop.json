@@ -1,0 +1,93 @@
+{
+  "dns": {
+    "final": "dns-remote",
+    "rules": [
+      {
+        "action": "route",
+        "domain": [
+          "example.invalid"
+        ],
+        "domain_keyword": [],
+        "domain_regex": [],
+        "domain_suffix": [],
+        "rule_set": [],
+        "server": "dns-direct",
+        "strategy": ""
+      }
+    ],
+    "servers": [
+      {
+        "detour": "proxy",
+        "server": "8.8.8.8",
+        "tag": "dns-remote",
+        "type": "tls"
+      },
+      {
+        "tag": "dns-direct",
+        "type": "local"
+      },
+      {
+        "tag": "dns-local",
+        "type": "local"
+      }
+    ]
+  },
+  "endpoints": [],
+  "experimental": {
+    "clash_api": {
+      "default_mode": ""
+    }
+  },
+  "inbounds": [
+    {
+      "listen": "127.0.0.1",
+      "listen_port": 12080,
+      "tag": "mixed-in",
+      "type": "mixed"
+    }
+  ],
+  "log": {
+    "disabled": true
+  },
+  "outbounds": [
+    {
+      "extra": "{\"xmux\":{\"maxConcurrency\":\"8-16\"}}",
+      "fingerprint": "chrome",
+      "host": "",
+      "mode": "auto",
+      "path": "/test?x=1&y=2",
+      "public_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+      "server": "example.invalid",
+      "server_port": 443,
+      "short_id": "aaaa",
+      "sni": "example.com",
+      "spider_x": "/",
+      "tag": "proxy",
+      "type": "xray-xhttp",
+      "uuid": "11111111-1111-4111-8111-111111111111"
+    },
+    {
+      "tag": "direct",
+      "type": "direct"
+    }
+  ],
+  "route": {
+    "default_domain_resolver": "dns-direct",
+    "final": "proxy",
+    "find_process": true,
+    "rule_set": [],
+    "rules": [
+      {
+        "action": "sniff",
+        "inbound": [
+          "mixed-in",
+          "tun-in"
+        ]
+      },
+      {
+        "action": "hijack-dns",
+        "protocol": "dns"
+      }
+    ]
+  }
+}
