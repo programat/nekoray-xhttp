@@ -61,7 +61,7 @@ func Create(configContent []byte) (*boxbox.Box, context.CancelFunc, error) {
 		}
 		options.Log.DisableColor = true
 	}
-	ctx, cancel := context.WithCancel(globalCtx)
+	ctx, cancel := context.WithCancel(withProxyHosts(globalCtx, options.Outbounds))
 	instance, err := boxbox.New(boxbox.Options{
 		Context: ctx,
 		Options: *options,

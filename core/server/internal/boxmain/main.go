@@ -72,7 +72,7 @@ func preRun(cmd *cobra.Command, args []string) {
 		configPaths = append(configPaths, "config.json")
 	}
 	globalCtx = service.ContextWith(globalCtx, deprecated.NewStderrManager(log.StdLogger()))
-	globalCtx = box.Context(globalCtx, include.InboundRegistry(), outboundRegistry(), include.EndpointRegistry(), include.DNSTransportRegistry(), include.ServiceRegistry(), include.CertificateProviderRegistry())
+	globalCtx = box.Context(globalCtx, include.InboundRegistry(), outboundRegistry(), include.EndpointRegistry(), desktopDNSRegistry(), include.ServiceRegistry(), include.CertificateProviderRegistry())
 }
 
 func outboundRegistry() *outbound.Registry {
