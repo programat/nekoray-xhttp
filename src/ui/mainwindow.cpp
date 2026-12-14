@@ -2,6 +2,7 @@
 
 #include "include/dataStore/ProfileFilter.hpp"
 #include "include/configs/ConfigBuilder.hpp"
+#include "include/configs/proxy/TrojanVLESSBean.hpp"
 #include "include/configs/sub/GroupUpdater.hpp"
 #include "include/sys/Process.hpp"
 #include "include/sys/AutoRun.hpp"
@@ -361,14 +362,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
         }
     });
 
-#ifdef NKR_XHTTP_LAB
-    ui->checkBox_SystemProxy->setEnabled(false);
-    ui->checkBox_VPN->setEnabled(false);
-    ui->system_dns->setEnabled(false);
-    ui->menu_spmode->setEnabled(false);
-    ui->actionStart_with_system->setEnabled(false);
-    ui->actionAllow_LAN->setEnabled(false);
-#endif
     // Misc menu
     ui->actionRemember_last_proxy->setChecked(NekoGui::dataStore->remember_enable);
     ui->actionStart_with_system->setChecked(AutoRun_IsEnabled());
@@ -879,12 +872,14 @@ bool MainWindow::get_elevated_permissions(int reason) {
 }
 
 void MainWindow::neko_set_spmode_vpn(bool enable, bool save) {
-#ifdef NKR_XHTTP_LAB
-    return;
-#endif
     if (enable == NekoGui::dataStore->spmode_vpn) return;
 
     if (enable) {
+        if (running && running->type == "vless" && running->TrojanVLESSBean()->stream->network == "xhttp") {
+            refresh_status();
+            MessageBoxWarning(software_name, tr("This XHTTP profile supports System Proxy only. Select a different profile to use Tun Mode."));
+            return;
+        }
         bool requestPermission = !NekoGui::IsAdmin();
         if (requestPermission) {
             if (!get_elevated_permissions()) {

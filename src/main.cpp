@@ -186,11 +186,6 @@ int main(int argc, char* argv[]) {
     }
 #endif
 
-#ifdef NKR_XHTTP_LAB
-    NekoGui::dataStore->inbound_address = "127.0.0.1";
-    NekoGui::dataStore->remember_spmode.clear();
-    NekoGui::dataStore->system_dns_set = false;
-#endif
     // Datastore & Flags
     if (NekoGui::dataStore->start_minimal) NekoGui::dataStore->flag_tray = true;
 

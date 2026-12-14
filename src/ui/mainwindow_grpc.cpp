@@ -175,9 +175,6 @@ void MainWindow::stop_core_daemon() {
 }
 
 bool MainWindow::set_system_dns(bool set, bool save_set) {
-#ifdef NKR_XHTTP_LAB
-    return false;
-#endif
     if (!NekoGui::dataStore->enable_dns_server) {
         MW_show_log(tr("You need to enable hijack DNS server first"));
         return false;
@@ -361,9 +358,6 @@ void MainWindow::neko_start(int _id) {
 }
 
 void MainWindow::neko_set_spmode_system_proxy(bool enable, bool save) {
-#ifdef NKR_XHTTP_LAB
-    return;
-#endif
     if (enable != NekoGui::dataStore->spmode_system_proxy) {
         if (enable) {
             auto socks_port = NekoGui::dataStore->inbound_socks_port;
