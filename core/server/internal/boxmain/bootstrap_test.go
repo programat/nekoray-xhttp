@@ -48,7 +48,7 @@ func TestDesktopBootstrap(t *testing.T) {
 		want bool
 	}{
 		{"ss.example.", mdns.TypeA, true}, {"HY.example.", mdns.TypeAAAA, true},
-		{"www.example.", mdns.TypeA, false}, {"ss.example.", mdns.TypeHTTPS, false},
+		{"www.example.", mdns.TypeA, true}, {"meet.example.ru.", mdns.TypeAAAA, true}, {"printer.local.", mdns.TypeA, false}, {"ss.example.", mdns.TypeHTTPS, false},
 	} {
 		if d.handles(new(mdns.Msg).SetQuestion(test.name, test.typ)) != test.want {
 			t.Errorf("unexpected routing for %v", test)
@@ -57,7 +57,10 @@ func TestDesktopBootstrap(t *testing.T) {
 }
 
 func TestProxyAddressLookup(t *testing.T) {
-	d := &bootstrapDNS{hosts: proxyHosts{"ss.example.": true}}
+	d := &bootstrapDNS{scope: localLookupScope{hosts: map[string]bool{"ss.example.": true}}}
+	if d.handles(new(mdns.Msg).SetQuestion("www.example.", mdns.TypeA)) {
+		t.Fatal("unexpected lookup in TUN mode")
+	}
 	d.lookup = func(ctx context.Context, network, name string) ([]netip.Addr, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
